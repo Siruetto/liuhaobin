@@ -1,0 +1,25 @@
+{
+  "ui_checks": [
+    {
+      "item": "首页显示提醒",
+      "ok": true
+    },
+    {
+      "item": "时间域显示任务",
+      "ok": true
+    },
+    {
+      "item": "时间域显示提醒",
+      "ok": true
+    },
+    {
+      "item": "知识域显示笔记",
+      "ok": true
+    },
+    {
+      "item": "知识域显示错题",
+      "ok": true
+    }
+  ],
+  "all_ok": true
+}

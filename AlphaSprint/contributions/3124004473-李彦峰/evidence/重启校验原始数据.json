@@ -1,0 +1,249 @@
+{
+  "verified_at": "2026-12-02 17:02:45",
+  "status": {
+    "mode": "offline",
+    "model": null,
+    "version": "0.1.0-alpha.9",
+    "server_time": "2026-12-02 17:02:45",
+    "pending_reminders": 1,
+    "tools": 10,
+    "latest_event_id": 0
+  },
+  "reminders": {
+    "reminders": [
+      {
+        "reminder_id": 1,
+        "content": "李彦峰-持久化测试提醒：19:00 检查数据库作业",
+        "remind_at": "2026-12-02 17:03",
+        "repeat_type": "once",
+        "repeat_interval": 0,
+        "status": "pending",
+        "last_notified_at": null
+      }
+    ]
+  },
+  "time": {
+    "reminders": [
+      {
+        "reminder_id": 1,
+        "content": "李彦峰-持久化测试提醒：19:00 检查数据库作业",
+        "remind_at": "2026-12-02 17:03",
+        "repeat_type": "once",
+        "repeat_interval": 0,
+        "status": "pending",
+        "last_notified_at": null
+      }
+    ],
+    "tasks": [
+      {
+        "task_id": 1,
+        "title": "李彦峰-持久化测试任务：完成数据库实验三报告",
+        "course": "数据库系统",
+        "due_at": "2026-12-02 22:00",
+        "estimated_minutes": 60,
+        "priority": 1,
+        "status": "pending",
+        "source": "manual",
+        "created_at": "2026-12-02 16:58"
+      }
+    ],
+    "exams": [],
+    "focus": {
+      "active": null,
+      "sessions": [],
+      "today": {
+        "sessions": 0,
+        "minutes": 0.0,
+        "interruptions": 0,
+        "average_minutes": 0
+      },
+      "recommended_minutes": 25
+    },
+    "schedule": [
+      {
+        "day": "周一",
+        "start": "08:30",
+        "end": "10:00",
+        "name": "软件工程",
+        "location": "博学楼 302"
+      },
+      {
+        "day": "周一",
+        "start": "14:00",
+        "end": "15:30",
+        "name": "计算机网络",
+        "location": "明德楼 205"
+      },
+      {
+        "day": "周二",
+        "start": "10:10",
+        "end": "11:40",
+        "name": "数据库原理",
+        "location": "实验楼 401"
+      },
+      {
+        "day": "周三",
+        "start": "08:30",
+        "end": "10:00",
+        "name": "人工智能导论",
+        "location": "博学楼 101"
+      },
+      {
+        "day": "周三",
+        "start": "19:00",
+        "end": "20:30",
+        "name": "软件工程实践",
+        "location": "创新中心 206"
+      },
+      {
+        "day": "周四",
+        "start": "14:00",
+        "end": "15:30",
+        "name": "编译原理",
+        "location": "明德楼 108"
+      },
+      {
+        "day": "周五",
+        "start": "10:10",
+        "end": "11:40",
+        "name": "软件测试",
+        "location": "实验楼 305"
+      }
+    ]
+  },
+  "knowledge": {
+    "notes": [
+      {
+        "note_id": 1,
+        "title": "李彦峰-持久化测试笔记：SQLite 事务与 WAL",
+        "course": "数据库系统",
+        "summary": "事务用 BEGIN/COMMIT 包裹，异常时 ROLLBACK 保证一致性。 SQLite 默认回滚日志，开启 WAL 后可提高并发读性能。",
+        "keywords": "BEGIN、COMMIT、ROLLBACK、SQLite、WAL、事务用、保证一致性、包裹",
+        "focus_points": "",
+        "optional_points": "",
+        "created_at": "2026-12-02 16:58"
+      }
+    ],
+    "cards": [
+      {
+        "card_id": 1,
+        "note_id": 1,
+        "question": "事务用 ____/COMMIT 包裹，异常时 ROLLBACK 保证一致性。",
+        "answer": "BEGIN",
+        "importance": "medium",
+        "importance_reason": "",
+        "interval_days": 1,
+        "next_review_at": "2026-12-02",
+        "correct_count": 0,
+        "wrong_count": 0,
+        "note_title": "李彦峰-持久化测试笔记：SQLite 事务与 WAL",
+        "course": "数据库系统"
+      },
+      {
+        "card_id": 2,
+        "note_id": 1,
+        "question": "事务用 BEGIN/____ 包裹，异常时 ROLLBACK 保证一致性。",
+        "answer": "COMMIT",
+        "importance": "medium",
+        "importance_reason": "",
+        "interval_days": 1,
+        "next_review_at": "2026-12-02",
+        "correct_count": 0,
+        "wrong_count": 0,
+        "note_title": "李彦峰-持久化测试笔记：SQLite 事务与 WAL",
+        "course": "数据库系统"
+      },
+      {
+        "card_id": 3,
+        "note_id": 1,
+        "question": "事务用 BEGIN/COMMIT 包裹，异常时 ____ 保证一致性。",
+        "answer": "ROLLBACK",
+        "importance": "medium",
+        "importance_reason": "",
+        "interval_days": 1,
+        "next_review_at": "2026-12-02",
+        "correct_count": 0,
+        "wrong_count": 0,
+        "note_title": "李彦峰-持久化测试笔记：SQLite 事务与 WAL",
+        "course": "数据库系统"
+      }
+    ],
+    "mistakes": [
+      {
+        "mistake_id": 1,
+        "course": "数据库系统",
+        "topic": "SQLite 事务",
+        "question": "李彦峰-持久化测试错题：SQLite 中用于开启 WAL 模式的语句是？",
+        "my_answer": "PRAGMA wal=on;",
+        "correct_answer": "PRAGMA journal_mode=WAL;",
+        "explanation": "journal_mode 是控制日志模式的 PRAGMA。",
+        "status": "open",
+        "created_at": "2026-12-02 16:58",
+        "updated_at": "2026-12-02 16:58"
+      }
+    ],
+    "weak_points": [
+      {
+        "course": "数据库系统",
+        "topic": "SQLite 事务",
+        "mistake_count": 1,
+        "wrong_card_count": 0,
+        "score": 2
+      }
+    ]
+  },
+  "db": {
+    "deskbird.db": {
+      "exists": true,
+      "size": 16384,
+      "mtime": "2026-12-02 16:58:26",
+      "tables": {
+        "reminder": 1,
+        "sqlite_sequence": 1
+      }
+    },
+    "study_hub.db": {
+      "exists": true,
+      "size": 53248,
+      "mtime": "2026-12-02 16:58:26",
+      "tables": {
+        "exam": 0,
+        "focus_interruption": 0,
+        "focus_session": 0,
+        "knowledge_note": 1,
+        "mistake": 1,
+        "paper": 0,
+        "paper_turn": 0,
+        "review_card": 3,
+        "sqlite_sequence": 4,
+        "study_task": 1
+      }
+    }
+  },
+  "checks": [
+    {
+      "item": "提醒",
+      "expect": "李彦峰-持久化测试提醒：19:00 检查数据库作业",
+      "found": true,
+      "count": 1
+    },
+    {
+      "item": "任务",
+      "expect": "李彦峰-持久化测试任务：完成数据库实验三报告",
+      "found": true,
+      "count": 1
+    },
+    {
+      "item": "笔记",
+      "expect": "李彦峰-持久化测试笔记：SQLite 事务与 WAL",
+      "found": true,
+      "count": 1
+    },
+    {
+      "item": "错题",
+      "expect": "李彦峰-持久化测试错题：SQLite 中用于开启",
+      "found": true,
+      "count": 1
+    }
+  ]
+}
