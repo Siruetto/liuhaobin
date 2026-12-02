@@ -1,0 +1,40 @@
+# 数据库检查结果
+
+检查时间：2026-12-02 17:26:05
+
+## 文件是否存在
+
+- `data/deskbird.db`：存在，16384 字节
+- `data/study_hub.db`：存在，53248 字节
+
+## 表与记录数
+
+```json
+{
+  "deskbird.db": {
+    "reminder": 2,
+    "sqlite_sequence": 1
+  },
+  "study_hub.db": {
+    "exam": 0,
+    "focus_interruption": 0,
+    "focus_session": 0,
+    "knowledge_note": 1,
+    "mistake": 1,
+    "paper": 0,
+    "paper_turn": 0,
+    "review_card": 3,
+    "sqlite_sequence": 4,
+    "study_task": 1
+  }
+}
+```
+
+## SHA256
+
+```
+deskbird.db  af3fd09451a7ab7850e65aab551d5339cc1fb2240a964e5c8343fab949f24a25
+study_hub.db  d7d6c885acdcae2f371c05f7ce21eecff996a3d38bb990cba773968ea702861d
+```
+
+说明：两个库均为首次启动时由程序自动创建，无需手工建表。

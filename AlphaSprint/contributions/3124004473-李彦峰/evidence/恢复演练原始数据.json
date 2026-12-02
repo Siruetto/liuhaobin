@@ -1,0 +1,34 @@
+{
+  "backup": "data-20261202-170233",
+  "steps": [
+    [
+      "1. 把数据库文件移走（模拟丢失）",
+      "移走 2 个文件: ['deskbird.db', 'study_hub.db']"
+    ],
+    [
+      "2. 缺失数据库时启动",
+      "服务就绪=True；数据条数={'reminders': 0, 'tasks': 0, 'notes': 0, 'mistakes': 0}"
+    ],
+    [
+      "3. 从备份复制回 data/",
+      "来源 data-20261202-170233"
+    ],
+    [
+      "4. 还原后启动",
+      "服务就绪=True；数据条数={'reminders': 1, 'tasks': 1, 'notes': 1, 'mistakes': 1}"
+    ]
+  ],
+  "lost_counts": {
+    "reminders": 0,
+    "tasks": 0,
+    "notes": 0,
+    "mistakes": 0
+  },
+  "restored_counts": {
+    "reminders": 1,
+    "tasks": 1,
+    "notes": 1,
+    "mistakes": 1
+  },
+  "restore_ok": true
+}
