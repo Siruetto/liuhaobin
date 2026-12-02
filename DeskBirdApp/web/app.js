@@ -4,6 +4,8 @@ const state = {
   reminderFilter: "pending",
   importItems: [],
   popupReminderId: null,
+  popupQueue: [],
+  chatPending: false,
   recognition: null,
   voiceBaseText: "",
   voiceListening: false,
@@ -28,12 +30,22 @@ async function api(path, options = {}) {
   return data;
 }
 
-function showToast(message) {
+function showToast(message, type = "info") {
   const toast = $("#toast");
   toast.textContent = message;
+  toast.classList.toggle("error", type === "error");
+  toast.classList.toggle("warning", type === "warning");
+  toast.setAttribute("role", type === "error" ? "alert" : "status");
   toast.classList.remove("hidden");
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(() => toast.classList.add("hidden"), 2200);
+  showToast.timer = setTimeout(
+    () => toast.classList.add("hidden"),
+    type === "error" ? 4500 : 2600,
+  );
+}
+
+function showError(error) {
+  showToast(error?.message || String(error), "error");
 }
 
 function fileToBase64(file) {
@@ -55,6 +67,11 @@ async function runBusy(button, label, task) {
     button.disabled = false;
     button.textContent = original;
   }
+}
+
+async function runFormBusy(form, label, task) {
+  const button = form.querySelector('button[type="submit"]');
+  return runBusy(button, label, task);
 }
 
 function confirmDelete({title, message, detail = ""}) {
@@ -102,7 +119,7 @@ function createDeleteButton({
     try {
       await onConfirm();
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   return button;
@@ -135,6 +152,13 @@ function addMessage(role, text, actions = []) {
 async function sendMessage(text) {
   const message = (text || "").trim();
   if (!message) return;
+  if (state.chatPending) {
+    showToast("上一条消息仍在处理中，请稍候", "warning");
+    return;
+  }
+  state.chatPending = true;
+  const sendButton = $(".send");
+  if (sendButton) sendButton.disabled = true;
   addMessage("user", message);
   try {
     const data = await api("/api/chat", {
@@ -145,6 +169,9 @@ async function sendMessage(text) {
     await refreshReminders();
   } catch (error) {
     addMessage("bot", `出错了：${error.message}`);
+  } finally {
+    state.chatPending = false;
+    if (sendButton) sendButton.disabled = false;
   }
 }
 
@@ -263,13 +290,30 @@ async function refreshReminders() {
 }
 
 async function updateReminder(id, action) {
-  await api(`/api/reminders/${id}`, {
-    method: "PATCH",
-    body: JSON.stringify({action, minutes: 10}),
-  });
-  $("#reminder-popup").classList.add("hidden");
-  await refreshReminders();
-  showToast(action === "done" ? "已标记完成" : "已推迟 10 分钟");
+  const isCurrentPopup = state.popupReminderId === id;
+  const buttons = [$("#popup-done"), $("#popup-snooze"), $("#popup-close")];
+  if (isCurrentPopup) {
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
+  }
+  try {
+    await api(`/api/reminders/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify({action, minutes: 10}),
+    });
+    await refreshReminders();
+    if (isCurrentPopup) dismissPopup();
+    showToast(action === "done" ? "已标记完成" : "已推迟 10 分钟");
+  } catch (error) {
+    showError(error);
+  } finally {
+    if (isCurrentPopup) {
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
+    }
+  }
 }
 
 async function loadStatus() {
@@ -299,11 +343,25 @@ function speak(text) {
   speechSynthesis.speak(utterance);
 }
 
-function showPopup(event) {
+function showNextPopup() {
+  if (state.popupReminderId !== null || !state.popupQueue.length) return;
+  const event = state.popupQueue.shift();
   state.popupReminderId = event.reminder_id;
   $("#popup-content").textContent = event.content;
   $("#reminder-popup").classList.remove("hidden");
   speak(event.content);
+}
+
+function showPopup(event) {
+  state.popupQueue.push(event);
+  showNextPopup();
+}
+
+function dismissPopup() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  $("#reminder-popup").classList.add("hidden");
+  state.popupReminderId = null;
+  showNextPopup();
 }
 
 async function pollEvents() {
@@ -547,8 +605,13 @@ function setupEvents() {
   $("#chat-form").onsubmit = (event) => {
     event.preventDefault();
     const input = $("#chat-input");
-    sendMessage(input.value);
+    const message = input.value;
+    if (state.chatPending) {
+      showToast("上一条消息仍在处理中，请稍候", "warning");
+      return;
+    }
     input.value = "";
+    sendMessage(message);
   };
   $("#mic").onclick = () => {
     if (!state.recognition) {
@@ -591,7 +654,7 @@ function setupEvents() {
       showToast("主动提醒将在几秒内弹出");
       await refreshReminders();
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#open-modal").onclick = openModal;
@@ -619,32 +682,37 @@ function setupEvents() {
     data.remind_at = data.remind_at.replace("T", " ");
     data.repeat_interval = Number(data.repeat_interval || 0);
     try {
-      const conflict = await checkTimeConflict();
-      if (
-        conflict &&
-        conflict.conflicts.length &&
-        !window.confirm(`${conflictText(conflict)}。仍然保存吗？`)
-      ) {
-        return;
-      }
-      const result = await api("/api/reminders", {
-        method: "POST",
-        body: JSON.stringify(data),
+      const result = await runFormBusy(form, "保存中…", async () => {
+        const conflict = await checkTimeConflict();
+        if (
+          conflict &&
+          conflict.conflicts.length &&
+          !window.confirm(`${conflictText(conflict)}。仍然保存吗？`)
+        ) {
+          return null;
+        }
+        const saved = await api("/api/reminders", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        $("#reminder-modal").classList.add("hidden");
+        form.reset();
+        await refreshReminders();
+        return saved;
       });
-      $("#reminder-modal").classList.add("hidden");
-      form.reset();
-      await refreshReminders();
+      if (!result) return;
       showToast(
         result.conflict && result.conflict.conflicts.length
           ? "提醒已保存，但存在时间冲突"
           : "提醒已保存",
       );
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#popup-done").onclick = () => updateReminder(state.popupReminderId, "done");
   $("#popup-snooze").onclick = () => updateReminder(state.popupReminderId, "snooze");
+  $("#popup-close").onclick = () => dismissPopup();
   $("#parse-notice").onclick = async () => {
     const text = $("#import-text").value.trim();
     if (!text) {
@@ -659,7 +727,7 @@ function setupEvents() {
       renderImportPreview(result);
       showToast(`识别到 ${result.items.length} 条提醒`);
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#commit-notice").onclick = async () => {
@@ -679,7 +747,7 @@ function setupEvents() {
       await refreshReminders();
       showToast(`已加入 ${result.created.length} 条提醒`);
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#clear-conversation").onclick = async () => {
@@ -695,7 +763,7 @@ function setupEvents() {
       addMessage("bot", "对话记录已清空。接下来的提问会从新的上下文开始。");
       showToast("对话记录已清空");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $$("#reminder-filter button").forEach((button) => {
@@ -720,4 +788,4 @@ async function init() {
   setInterval(pollEvents, 1000);
 }
 
-init().catch((error) => showToast(`启动失败：${error.message}`));
+init().catch((error) => showToast(`启动失败：${error.message}`, "error"));

@@ -22,7 +22,7 @@ DATA_DIR = os.path.join(APP_ROOT, "data")
 DEFAULT_DB = os.path.join(DATA_DIR, "deskbird.db")
 DEFAULT_MEMORY = os.path.join(DATA_DIR, "memory.json")
 DEFAULT_SCHEDULE = os.path.join(DATA_DIR, "schedule.json")
-APP_VERSION = "0.1.0-alpha.9"
+APP_VERSION = "0.1.0-alpha.10"
 
 
 def load_local_env(path=None):

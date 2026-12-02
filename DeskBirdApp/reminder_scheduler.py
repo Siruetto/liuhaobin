@@ -7,6 +7,8 @@ import sqlite3
 
 REPEAT_TYPES = ("once", "daily", "interval")
 DATE_FORMAT = "%Y-%m-%d %H:%M"
+MAX_REMINDER_CONTENT_CHARS = 1000
+MAX_INTERVAL_MINUTES = 10080
 
 
 class SchedulerError(ValueError):
@@ -66,9 +68,15 @@ class ReminderScheduler:
         return dict(row)
 
     def add(self, content, remind_at, repeat_type="once", repeat_interval=0):
-        text = (content or "").strip()
+        if isinstance(content, (dict, list, tuple, set)):
+            raise SchedulerError("提醒内容格式不正确")
+        text = str(content or "").strip()
         if not text:
             raise SchedulerError("提醒内容不能为空")
+        if len(text) > MAX_REMINDER_CONTENT_CHARS:
+            raise SchedulerError(
+                "提醒内容不能超过 {} 个字符".format(MAX_REMINDER_CONTENT_CHARS)
+            )
         if repeat_type not in REPEAT_TYPES:
             raise SchedulerError("重复类型只能是 once、daily 或 interval")
         try:
@@ -76,8 +84,12 @@ class ReminderScheduler:
             interval = int(repeat_interval or 0)
         except (TypeError, ValueError):
             raise SchedulerError("提醒时间或间隔格式不正确")
-        if repeat_type == "interval" and interval <= 0:
-            raise SchedulerError("间隔提醒必须给出正数分钟")
+        if repeat_type == "interval" and not 1 <= interval <= MAX_INTERVAL_MINUTES:
+            raise SchedulerError(
+                "间隔提醒分钟数应在 1 到 {} 之间".format(MAX_INTERVAL_MINUTES)
+            )
+        if repeat_type != "interval":
+            interval = 0
         with self._connect() as connection:
             cursor = connection.execute(
                 "INSERT INTO reminder"
@@ -123,7 +135,15 @@ class ReminderScheduler:
 
     def snooze(self, reminder_id, minutes=10, now=None):
         current = now or datetime.datetime.now()
-        next_at = _format_time(current + datetime.timedelta(minutes=int(minutes)))
+        try:
+            delay = int(minutes)
+        except (TypeError, ValueError):
+            raise SchedulerError("推迟分钟数必须是整数")
+        if not 1 <= delay <= MAX_INTERVAL_MINUTES:
+            raise SchedulerError(
+                "推迟分钟数应在 1 到 {} 之间".format(MAX_INTERVAL_MINUTES)
+            )
+        next_at = _format_time(current + datetime.timedelta(minutes=delay))
         with self._connect() as connection:
             cursor = connection.execute(
                 "UPDATE reminder SET remind_at = ?, status = 'pending' "

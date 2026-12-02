@@ -7,6 +7,9 @@ import re
 
 
 WEEKDAY_NAMES = ("周一", "周二", "周三", "周四", "周五", "周六", "周日")
+MAX_SCHEDULE_TEXT_CHARS = 200000
+MAX_COURSES = 500
+MAX_COURSE_FIELD_CHARS = 200
 SAMPLE_SCHEDULE = {
     "周一": [
         ("08:30", "10:00", "软件工程", "博学楼 302"),
@@ -124,6 +127,11 @@ class ScheduleStore:
 
 
 def parse_schedule_text(text):
+    if isinstance(text, (dict, list, tuple, set)):
+        raise ScheduleError("课表内容格式不正确")
+    text = str(text or "")
+    if len(text) > MAX_SCHEDULE_TEXT_CHARS:
+        raise ScheduleError("课表文本不能超过 200000 个字符")
     lines = [
         line.replace("\ufeff", "").strip()
         for line in (text or "").splitlines()
@@ -131,6 +139,8 @@ def parse_schedule_text(text):
     ]
     if not lines:
         raise ScheduleError("课表内容不能为空")
+    if len(lines) > MAX_COURSES:
+        raise ScheduleError("单次最多导入 500 条课程")
     courses = []
     for number, line in enumerate(lines, start=1):
         if number == 1 and line.lower().startswith(("day", "星期", "周次")):
@@ -172,12 +182,17 @@ def _parse_line(line):
     name = (name or "").strip()
     if not name:
         raise ScheduleError("课程名称不能为空")
+    location = (location or "").strip()
+    if len(name) > MAX_COURSE_FIELD_CHARS:
+        raise ScheduleError("课程名称不能超过 200 个字符")
+    if len(location) > MAX_COURSE_FIELD_CHARS:
+        raise ScheduleError("上课地点不能超过 200 个字符")
     return {
         "day": day,
         "start": start_time.strftime("%H:%M"),
         "end": end_time.strftime("%H:%M"),
         "name": name,
-        "location": (location or "").strip(),
+        "location": location,
     }
 
 

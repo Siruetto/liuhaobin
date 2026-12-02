@@ -10,7 +10,7 @@ $pidFile = Join-Path $appRoot "data\web_server.pid"
 function Test-AppReady {
   try {
     $status = Invoke-RestMethod "http://127.0.0.1:8765/api/status" -TimeoutSec 2
-    return $status.version -eq "0.1.0-alpha.9"
+    return $status.version -eq "0.1.0-alpha.10"
   } catch {
     return $false
   }

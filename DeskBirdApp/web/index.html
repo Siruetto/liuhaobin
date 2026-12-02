@@ -334,6 +334,7 @@
     <div class="popup-actions">
       <button class="primary" id="popup-done">已完成</button>
       <button class="ghost" id="popup-snooze">10 分钟后再提醒</button>
+      <button class="ghost" id="popup-close" type="button">关闭</button>
     </div>
   </div>
 
@@ -390,7 +391,7 @@
     </div>
   </div>
 
-  <div class="toast hidden" id="toast"></div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js"></script>
   <script src="/time.js"></script>
   <script src="/knowledge.js"></script>

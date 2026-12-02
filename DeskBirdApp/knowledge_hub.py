@@ -10,7 +10,18 @@ from study_common import (
     connect_database,
     ensure_columns,
     now_or_default,
+    validated_int,
+    validated_text,
 )
+
+
+MAX_TITLE_CHARS = 200
+MAX_COURSE_CHARS = 120
+MAX_NOTE_CONTENT_CHARS = 120000
+MAX_QUESTION_CHARS = 5000
+MAX_ANSWER_CHARS = 10000
+MAX_EXPLANATION_CHARS = 10000
+MAX_TOPIC_CHARS = 200
 
 
 class KnowledgeStore:
@@ -75,10 +86,11 @@ class KnowledgeStore:
             )
 
     def add_note(self, title, content, course="", now=None, analysis=None):
-        name = (title or "").strip()
-        text = (content or "").strip()
-        if not name or not text:
-            raise DomainError("笔记标题和内容不能为空")
+        name = validated_text(title, "笔记标题", MAX_TITLE_CHARS, required=True)
+        text = validated_text(
+            content, "笔记内容", MAX_NOTE_CONTENT_CHARS, required=True
+        )
+        course = validated_text(course, "课程名称", MAX_COURSE_CHARS)
         summary, keywords, sentences = analyze_text(text)
         cards = None
         focus_points = []
@@ -123,7 +135,7 @@ class KnowledgeStore:
                 "optional_points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     name,
-                    (course or "").strip(),
+                    course,
                     text,
                     summary,
                     "、".join(keywords),
@@ -191,6 +203,8 @@ class KnowledgeStore:
         return [dict(row) for row in rows]
 
     def answer_card(self, card_id, correct, now=None):
+        if not isinstance(correct, bool):
+            raise DomainError("复习结果必须是布尔值")
         current = now_or_default(now)
         with connect_database(self.db_path) as connection:
             row = connection.execute(
@@ -252,13 +266,22 @@ class KnowledgeStore:
         explanation="",
         now=None,
     ):
-        text = (question or "").strip()
-        answer = (correct_answer or "").strip()
-        point = (topic or "").strip()
-        if not text or not answer:
-            raise DomainError("错题题目和正确答案不能为空")
-        if not point:
-            raise DomainError("错题知识点不能为空")
+        text = validated_text(
+            question, "错题题目", MAX_QUESTION_CHARS, required=True
+        )
+        answer = validated_text(
+            correct_answer, "正确答案", MAX_ANSWER_CHARS, required=True
+        )
+        point = validated_text(
+            topic, "错题知识点", MAX_TOPIC_CHARS, required=True
+        )
+        course = validated_text(course, "课程名称", MAX_COURSE_CHARS)
+        my_answer = validated_text(
+            my_answer, "我的答案", MAX_ANSWER_CHARS
+        )
+        explanation = validated_text(
+            explanation, "答案解析", MAX_EXPLANATION_CHARS
+        )
         current = now_or_default(now).strftime(DATETIME_FORMAT)
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
@@ -267,12 +290,12 @@ class KnowledgeStore:
                 "explanation, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
-                    (course or "").strip(),
+                    course,
                     point,
                     text,
-                    (my_answer or "").strip(),
+                    my_answer,
                     answer,
-                    (explanation or "").strip(),
+                    explanation,
                     current,
                     current,
                 ),
@@ -299,6 +322,8 @@ class KnowledgeStore:
         return [dict(row) for row in rows]
 
     def review_mistake(self, mistake_id, mastered=True, now=None):
+        if not isinstance(mastered, bool):
+            raise DomainError("掌握状态必须是布尔值")
         status = "mastered" if mastered else "open"
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
@@ -320,6 +345,7 @@ class KnowledgeStore:
         return cursor.rowcount > 0
 
     def weak_points(self, limit=5):
+        limit = validated_int(limit, "薄弱点数量", 1, 50)
         scores = {}
         with connect_database(self.db_path) as connection:
             mistakes = connection.execute(
@@ -364,7 +390,7 @@ class KnowledgeStore:
             scores.values(),
             key=lambda item: (-item["score"], item["course"], item["topic"]),
         )
-        return ranked[: max(1, int(limit))]
+        return ranked[:limit]
 
 
 def build_review_cards(keywords, sentences):

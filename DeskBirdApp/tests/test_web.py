@@ -8,6 +8,7 @@ import shutil
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 import zipfile
 from unittest import mock
@@ -48,20 +49,31 @@ class WebServerTest(unittest.TestCase):
             method=method,
             headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(request, timeout=3) as response:
-            return response.status, json.loads(response.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(request, timeout=3) as response:
+                return response.status, json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            return error.code, json.loads(error.read().decode("utf-8"))
 
     def test_status(self):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.9", data["version"])
+        self.assertEqual("0.1.0-alpha.10", data["version"])
         self.assertIsNone(data["model"])
         self.assertEqual(0, data["latest_event_id"])
         request = urllib.request.Request(self.base + "/api/status")
         with urllib.request.urlopen(request, timeout=3) as response:
             self.assertEqual("nosniff", response.headers["X-Content-Type-Options"])
             self.assertEqual("SAMEORIGIN", response.headers["X-Frame-Options"])
+            self.assertIn(
+                "default-src 'self'",
+                response.headers["Content-Security-Policy"],
+            )
+            self.assertIn(
+                "microphone=(self)",
+                response.headers["Permissions-Policy"],
+            )
 
         connection = http.client.HTTPConnection(
             "127.0.0.1", self.server.server_port, timeout=3
@@ -97,6 +109,45 @@ class WebServerTest(unittest.TestCase):
         )
         self.assertEqual(200, status)
         self.assertEqual("16", data["reply"])
+
+    def test_chat_rejects_oversized_message(self):
+        status, data = self.request(
+            "/api/chat", "POST", {"message": "x" * 4001}
+        )
+        self.assertEqual(400, status)
+        self.assertIn("4000", data["error"])
+
+    def test_json_body_must_be_an_object(self):
+        status, data = self.request("/api/chat", "POST", ["not", "an", "object"])
+        self.assertEqual(400, status)
+        self.assertIn("JSON", data["error"])
+
+    def test_boolean_fields_reject_strings(self):
+        self.state.knowledge_store.add_note(
+            "测试", "软件测试可以发现缺陷。", now=self.now
+        )
+        card = self.state.knowledge_store.due_cards("2026-11-23")[0]
+        status, data = self.request(
+            "/api/knowledge/cards/{}/answer".format(card["card_id"]),
+            "POST",
+            {"correct": "false"},
+        )
+        self.assertEqual(400, status)
+        self.assertIn("布尔值", data["error"])
+
+    def test_events_cursor_rejects_non_integer(self):
+        status, data = self.request("/api/events?after=not-a-number")
+        self.assertEqual(400, status)
+        self.assertIn("整数", data["error"])
+
+    def test_import_commit_rejects_oversized_batch(self):
+        status, data = self.request(
+            "/api/import/commit",
+            "POST",
+            {"items": [{}] * 101},
+        )
+        self.assertEqual(400, status)
+        self.assertIn("100", data["error"])
 
     def test_create_and_complete_reminder(self):
         status, created = self.request(

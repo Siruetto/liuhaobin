@@ -7,7 +7,18 @@ from study_common import (
     ensure_columns,
     now_or_default,
     split_sentences,
+    validated_int,
+    validated_text,
 )
+
+
+MAX_TITLE_CHARS = 300
+MAX_TEXT_CHARS = 120000
+MAX_ABSTRACT_CHARS = 20000
+MAX_META_CHARS = 500
+MAX_QUESTION_CHARS = 5000
+MAX_ANSWER_CHARS = 50000
+MAX_OUTLINE_ITEMS = 50
 
 
 class ReadingStore:
@@ -69,15 +80,25 @@ class ReadingStore:
         extracted_text="",
         now=None,
     ):
-        name = (title or "").strip()
-        abstract_text = (abstract or "").strip()
-        if not name or not abstract_text:
-            raise DomainError("论文标题和摘要不能为空")
+        name = validated_text(title, "论文标题", MAX_TITLE_CHARS, required=True)
+        abstract_text = validated_text(
+            abstract, "论文摘要", MAX_ABSTRACT_CHARS, required=True
+        )
+        authors = validated_text(authors, "论文作者", MAX_META_CHARS)
+        venue = validated_text(venue, "论文来源", MAX_META_CHARS)
+        year = validated_text(year, "论文年份", 20)
+        notes = validated_text(notes, "论文笔记", MAX_ABSTRACT_CHARS)
+        file_name = validated_text(file_name, "PDF 文件名", 255)
+        file_path = validated_text(file_path, "PDF 存储名", 255)
+        extracted_text = validated_text(
+            extracted_text, "论文正文", MAX_TEXT_CHARS
+        )
+        page_count = validated_int(page_count, "PDF 页数", 0, 10000)
         outline_items = (
             [str(item).strip() for item in outline if str(item).strip()]
             if isinstance(outline, list)
             else []
-        ) or build_paper_outline(abstract_text, notes)
+        )[:MAX_OUTLINE_ITEMS] or build_paper_outline(abstract_text, notes)
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
                 "INSERT INTO paper"
@@ -86,16 +107,16 @@ class ReadingStore:
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     name,
-                    (authors or "").strip(),
-                    (venue or "").strip(),
-                    str(year or "").strip(),
+                    authors,
+                    venue,
+                    year,
                     abstract_text,
-                    (notes or "").strip(),
+                    notes,
                     "\n".join(outline_items),
-                    (file_name or "").strip(),
-                    (file_path or "").strip(),
-                    max(0, int(page_count or 0)),
-                    extracted_text or "",
+                    file_name,
+                    file_path,
+                    page_count,
+                    extracted_text,
                     now_or_default(now).strftime(DATETIME_FORMAT),
                 ),
             )
@@ -163,7 +184,13 @@ class ReadingStore:
         return paper
 
     def set_outline(self, paper_id, outline):
-        items = [str(item).strip() for item in outline or [] if str(item).strip()]
+        if not isinstance(outline, (list, tuple)):
+            raise DomainError("阅读卡必须是数组")
+        items = [
+            validated_text(item, "阅读卡条目", MAX_ANSWER_CHARS)
+            for item in (outline or [])[:MAX_OUTLINE_ITEMS]
+        ]
+        items = [item for item in items if item]
         if not items:
             raise DomainError("优化后的阅读卡不能为空")
         with connect_database(self.db_path) as connection:
@@ -176,15 +203,27 @@ class ReadingStore:
     def add_turn(self, paper_id, mode, question, answer, now=None):
         if mode not in ("ask", "translate"):
             raise DomainError("论文问答类型不正确")
+        question_limit = 20000 if mode == "translate" else MAX_QUESTION_CHARS
+        question = validated_text(
+            question, "论文问题或原文", question_limit, required=True
+        )
+        answer = validated_text(
+            answer, "论文回答或翻译", MAX_ANSWER_CHARS, required=True
+        )
         with connect_database(self.db_path) as connection:
+            paper = connection.execute(
+                "SELECT paper_id FROM paper WHERE paper_id = ?", (int(paper_id),)
+            ).fetchone()
+            if paper is None:
+                raise DomainError("没有找到该论文")
             cursor = connection.execute(
                 "INSERT INTO paper_turn"
                 "(paper_id, mode, question, answer, created_at) VALUES (?, ?, ?, ?, ?)",
                 (
                     int(paper_id),
                     mode,
-                    str(question or "").strip(),
-                    str(answer or "").strip(),
+                    question,
+                    answer,
                     now_or_default(now).strftime(DATETIME_FORMAT),
                 ),
             )
@@ -195,11 +234,12 @@ class ReadingStore:
         return dict(row) if row else None
 
     def list_turns(self, paper_id, limit=20):
+        limit = validated_int(limit, "问答记录数量", 1, 100)
         with connect_database(self.db_path) as connection:
             rows = connection.execute(
                 "SELECT * FROM paper_turn WHERE paper_id = ? "
                 "ORDER BY turn_id DESC LIMIT ?",
-                (int(paper_id), max(1, int(limit))),
+                (int(paper_id), limit),
             ).fetchall()
         return [dict(row) for row in reversed(rows)]
 

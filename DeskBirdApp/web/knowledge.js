@@ -251,22 +251,24 @@ function setupKnowledgeForms() {
           : "已用本地规则生成复习卡，配置模型后可获得重点层级",
       );
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#note-form").onsubmit = async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
     try {
-      await api("/api/knowledge/notes", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "生成中…", async () => {
+        await api("/api/knowledge/notes", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        await refreshKnowledge();
       });
-      event.target.reset();
-      await refreshKnowledge();
       showToast("摘要和复习卡已生成");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#mistake-import-form").onsubmit = async (event) => {
@@ -290,26 +292,28 @@ function setupKnowledgeForms() {
       await refreshKnowledge();
       showToast(`已提取 ${result.count} 道错题并更新薄弱点`);
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#mistake-form").onsubmit = async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
     try {
-      await api("/api/knowledge/mistakes", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "加入中…", async () => {
+        await api("/api/knowledge/mistakes", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        await refreshKnowledge();
       });
-      event.target.reset();
-      await refreshKnowledge();
       showToast("错题已加入，薄弱点排名已更新");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   document.querySelector('[data-view="knowledge"]').addEventListener("click", () => {
-    refreshKnowledge().catch((error) => showToast(error.message));
+    refreshKnowledge().catch(showError);
   });
 }
 

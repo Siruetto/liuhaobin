@@ -12,10 +12,19 @@ if (Test-Path -LiteralPath $memory) {
   Remove-Item -LiteralPath $memory -Force
 }
 
-Write-Host "[1/3] Running automated tests"
-python -m unittest discover -s $testRoot -t $appRoot -v
+Write-Host "[1/4] Checking Python dependencies"
+python -c "import pypdf, fitz, rapidocr_onnxruntime, defusedxml"
+if ($LASTEXITCODE -ne 0) {
+  throw "Python dependencies are missing. Run: python -m pip install -r requirements.txt"
+}
 
-Write-Host "[2/3] Starting the web app"
+Write-Host "[2/4] Running automated tests"
+python -m unittest discover -s $testRoot -t $appRoot -v
+if ($LASTEXITCODE -ne 0) {
+  throw "Automated tests failed"
+}
+
+Write-Host "[3/4] Starting the web app"
 $process = Start-Process python `
   -ArgumentList @(
     (Join-Path $appRoot "web_server.py"),
@@ -42,7 +51,10 @@ try {
     throw "Web app did not become ready"
   }
 
-  Write-Host "[3/3] Checking the public API"
+  Write-Host "[4/4] Checking the public API"
+  if ($status.version -ne "0.1.0-alpha.10") {
+    throw "Expected version 0.1.0-alpha.10, got $($status.version)"
+  }
   if ($status.tools -ne 10) {
     throw "Expected 10 tools, got $($status.tools)"
   }

@@ -17,12 +17,12 @@
 知识复习和论文阅读组织成四个职责清楚的主入口。
 对话通过统一 `study_hub` 工具读取和写入时间、知识、阅读数据。
 
-当前版本：`v0.1.0-alpha.9`
+当前版本：`v0.1.0-alpha.10`
 
 快速入口：
 
 - 系统运行：`DeskBirdApp/README.md`
-- 当前 PPT：`AlphaSprint/PPT/报时鸟-Alpha冲刺答辩-v0.1.0-alpha.9.pptx`
+- 当前 PPT：`AlphaSprint/PPT/报时鸟-Alpha冲刺答辩-v0.1.0-alpha.10.pptx`
 - Alpha Vlog：`AlphaSprint/vlog/报时鸟-Alpha冲刺Vlog.mp4`
 
 ## 系统运行流程
@@ -45,11 +45,11 @@ cd liuhaobin
 
 ```powershell
 cd DeskBirdApp
-python -m pip install -r requirements.txt
+.\安装依赖.bat
 .\verify_alpha.ps1
 ```
 
-验收脚本会执行 94 个自动化测试，并检查服务启动、对话 API、提醒事件、
+验收脚本会执行 112 个自动化测试，并检查依赖、测试退出码、服务启动、对话 API、提醒事件、
 时间域接口、知识域接口和阅读域接口。
 
 ### 4. 启动系统
@@ -59,6 +59,10 @@ python -m pip install -r requirements.txt
 ```
 
 浏览器访问 <http://127.0.0.1:8765/>。
+
+系统只需要 Python 3.8+ 和本机浏览器，不需要 Node.js、npm、MySQL 或
+Redis。大模型 API Key 是可选配置，没有 Key 时仍可完成提醒、任务、复习卡、
+课表、专注和本地 PDF 流程。
 
 ### 5. 建议演示流程
 

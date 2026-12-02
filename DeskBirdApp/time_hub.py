@@ -9,11 +9,18 @@ from study_common import (
     DomainError,
     connect_database,
     now_or_default,
+    validated_int,
+    validated_text,
 )
 
 
 StudyError = DomainError
 FOCUS_TIME_FORMAT = "%Y-%m-%d %H:%M:%S"
+MAX_TITLE_CHARS = 200
+MAX_COURSE_CHARS = 120
+MAX_SCOPE_CHARS = 5000
+MAX_REASON_CHARS = 200
+MAX_TASK_MINUTES = 1440
 
 
 class TimeStore:
@@ -75,17 +82,15 @@ class TimeStore:
         source="manual",
         now=None,
     ):
-        name = (title or "").strip()
-        if not name:
-            raise StudyError("任务名称不能为空")
+        name = validated_text(title, "任务名称", MAX_TITLE_CHARS, required=True)
         try:
             due = datetime.datetime.strptime(str(due_at), DATETIME_FORMAT)
-            minutes = int(estimated_minutes)
-            level = int(priority)
         except (TypeError, ValueError):
-            raise StudyError("任务时间、时长或优先级格式不正确")
-        if minutes <= 0:
-            raise StudyError("任务预计时长必须大于 0")
+            raise StudyError("任务时间格式不正确")
+        minutes = validated_int(
+            estimated_minutes, "任务预计时长", 1, MAX_TASK_MINUTES
+        )
+        level = validated_int(priority, "任务优先级", 1, 3)
         if level not in (1, 2, 3):
             raise StudyError("任务优先级只能是 1、2 或 3")
         with connect_database(self.db_path) as connection:
@@ -95,7 +100,7 @@ class TimeStore:
                 "VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     name,
-                    (course or "").strip(),
+                    validated_text(course, "课程名称", MAX_COURSE_CHARS),
                     due.strftime(DATETIME_FORMAT),
                     minutes,
                     level,
@@ -144,11 +149,14 @@ class TimeStore:
         return cursor.rowcount > 0
 
     def build_daily_plan(self, day, start_time="19:00", end_time="22:00"):
+        day = validated_text(day, "计划日期", 10, required=True)
+        start_time = validated_text(start_time, "开始时间", 5, required=True)
+        end_time = validated_text(end_time, "结束时间", 5, required=True)
         try:
             datetime.datetime.strptime(day, DATE_FORMAT)
             start = datetime.datetime.strptime(start_time, "%H:%M")
             end = datetime.datetime.strptime(end_time, "%H:%M")
-        except ValueError:
+        except (TypeError, ValueError):
             raise StudyError("计划日期或时间格式不正确")
         if end <= start:
             raise StudyError("结束时间必须晚于开始时间")
@@ -194,28 +202,29 @@ class TimeStore:
         daily_minutes=90,
         now=None,
     ):
-        title = (name or "").strip()
-        topics = (scope or "").strip()
-        if not title or not topics:
-            raise StudyError("考试名称和复习范围不能为空")
+        title = validated_text(name, "考试名称", MAX_TITLE_CHARS, required=True)
+        topics = validated_text(scope, "复习范围", MAX_SCOPE_CHARS, required=True)
         try:
             when = datetime.datetime.strptime(str(exam_at), DATETIME_FORMAT)
-            minutes = int(daily_minutes)
         except (TypeError, ValueError):
-            raise StudyError("考试时间或每日时长格式不正确")
-        if minutes <= 0:
-            raise StudyError("每日复习时长必须大于 0")
+            raise StudyError("考试时间格式不正确")
+        current = now_or_default(now)
+        if when <= current:
+            raise StudyError("考试时间必须晚于当前时间")
+        minutes = validated_int(
+            daily_minutes, "每日复习时长", 1, MAX_TASK_MINUTES
+        )
         with connect_database(self.db_path) as connection:
             cursor = connection.execute(
                 "INSERT INTO exam(name, course, exam_at, scope, daily_minutes, created_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     title,
-                    (course or "").strip(),
+                    validated_text(course, "课程名称", MAX_COURSE_CHARS),
                     when.strftime(DATETIME_FORMAT),
                     topics,
                     minutes,
-                    now_or_default(now).strftime(DATETIME_FORMAT),
+                    current.strftime(DATETIME_FORMAT),
                 ),
             )
             exam_id = cursor.lastrowid
@@ -299,30 +308,32 @@ class TimeStore:
     def start_focus(self, title="", task_id=None, planned_minutes=25, now=None):
         current = now_or_default(now)
         with connect_database(self.db_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
             active = connection.execute(
                 "SELECT focus_id FROM focus_session "
                 "WHERE status IN ('running', 'paused') LIMIT 1"
             ).fetchone()
-        if active:
-            raise StudyError("已有进行中的专注会话，请先结束")
-        task = None
-        if task_id not in (None, ""):
-            try:
-                task = self.get_task(int(task_id))
-            except (TypeError, ValueError):
-                raise StudyError("关联任务编号不正确")
-            if task is None or task["status"] != "pending":
-                raise StudyError("没有找到可关联的待完成学习任务")
-        name = (title or "").strip() or (task["title"] if task else "")
-        if not name:
-            raise StudyError("专注主题或关联任务不能为空")
-        try:
-            minutes = int(planned_minutes)
-        except (TypeError, ValueError):
-            raise StudyError("计划专注时长格式不正确")
-        if not 5 <= minutes <= 180:
-            raise StudyError("计划专注时长应在 5 到 180 分钟之间")
-        with connect_database(self.db_path) as connection:
+            if active:
+                raise StudyError("已有进行中的专注会话，请先结束")
+            task = None
+            if task_id not in (None, ""):
+                try:
+                    task = connection.execute(
+                        "SELECT * FROM study_task WHERE task_id = ?",
+                        (int(task_id),),
+                    ).fetchone()
+                except (TypeError, ValueError):
+                    raise StudyError("关联任务编号不正确")
+                if task is None or task["status"] != "pending":
+                    raise StudyError("没有找到可关联的待完成学习任务")
+            name = validated_text(title, "专注主题", MAX_TITLE_CHARS)
+            if not name and task:
+                name = task["title"]
+            if not name:
+                raise StudyError("专注主题或关联任务不能为空")
+            minutes = validated_int(
+                planned_minutes, "计划专注时长", 5, 180
+            )
             cursor = connection.execute(
                 "INSERT INTO focus_session"
                 "(task_id, title, planned_minutes, status, started_at, segment_started_at) "
@@ -355,19 +366,20 @@ class TimeStore:
         return self._focus_dict(row, now_or_default(now)) if row else None
 
     def list_focus_sessions(self, limit=8, now=None):
+        limit = validated_int(limit, "记录数量", 1, 50)
         with connect_database(self.db_path) as connection:
             rows = connection.execute(
                 "SELECT * FROM focus_session "
                 "ORDER BY CASE status WHEN 'running' THEN 0 "
                 "WHEN 'paused' THEN 1 ELSE 2 END, focus_id DESC LIMIT ?",
-                (max(1, int(limit)),),
+                (limit,),
             ).fetchall()
         current = now_or_default(now)
         return [self._focus_dict(row, current) for row in rows]
 
     def pause_focus(self, focus_id, reason, now=None):
         current = now_or_default(now)
-        text = (reason or "").strip()
+        text = validated_text(reason, "打断原因", MAX_REASON_CHARS)
         if not text:
             raise StudyError("请选择或填写打断原因")
         with connect_database(self.db_path) as connection:
@@ -501,7 +513,7 @@ class TimeStore:
         seconds = int(item["accumulated_seconds"])
         if item["status"] == "running":
             seconds += self._segment_seconds(item["segment_started_at"], current)
-        planned_seconds = int(item["planned_minutes"]) * 60
+        planned_seconds = max(1, int(item["planned_minutes"])) * 60
         item["actual_seconds"] = seconds
         item["actual_minutes"] = round(seconds / 60, 1)
         item["remaining_seconds"] = max(0, planned_seconds - seconds)

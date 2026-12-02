@@ -130,7 +130,7 @@ async function changeFocus(focusId, action, body = {}) {
       {pause: "打断已记录", resume: "专注已继续", finish: "专注记录已保存"}[action],
     );
   } catch (error) {
-    showToast(error.message);
+    showError(error);
   }
 }
 
@@ -377,15 +377,17 @@ function setupTimeForms() {
   $("#schedule-form").onsubmit = async (event) => {
     event.preventDefault();
     try {
-      await api("/api/schedule/import", {
-        method: "POST",
-        body: JSON.stringify({text: $("#schedule-text").value}),
+      await runFormBusy(event.target, "保存中…", async () => {
+        await api("/api/schedule/import", {
+          method: "POST",
+          body: JSON.stringify({text: $("#schedule-text").value}),
+        });
+        timeState.scheduleDirty = false;
+        await refreshTime();
       });
-      timeState.scheduleDirty = false;
-      await refreshTime();
       showToast("课表已保存，课表查询和冲突检测会使用新数据");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#reset-schedule").onclick = async () => {
@@ -395,7 +397,7 @@ function setupTimeForms() {
       await refreshTime();
       showToast("已恢复示例课表");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#clear-schedule").onclick = async () => {
@@ -411,7 +413,7 @@ function setupTimeForms() {
       await refreshTime();
       showToast("课表已清空");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#focus-form").onsubmit = async (event) => {
@@ -420,17 +422,19 @@ function setupTimeForms() {
     data.planned_minutes = Number(data.planned_minutes);
     if (data.task_id) data.task_id = Number(data.task_id);
     try {
-      await api("/api/time/focus/start", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "启动中…", async () => {
+        await api("/api/time/focus/start", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        event.target.elements.planned_minutes.value =
+          timeState.focus.recommended_minutes || 25;
+        await refreshTime();
       });
-      event.target.reset();
-      event.target.elements.planned_minutes.value =
-        timeState.focus.recommended_minutes || 25;
-      await refreshTime();
       showToast("专注计时已开始");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#task-form").onsubmit = async (event) => {
@@ -439,16 +443,18 @@ function setupTimeForms() {
     data.due_at = data.due_at.replace("T", " ");
     data.estimated_minutes = Number(data.estimated_minutes);
     try {
-      await api("/api/time/tasks", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "添加中…", async () => {
+        await api("/api/time/tasks", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        event.target.elements.due_at.value = localDateTime(24);
+        await refreshTime();
       });
-      event.target.reset();
-      event.target.elements.due_at.value = localDateTime(24);
-      await refreshTime();
       showToast("学习任务已加入");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#generate-plan").onclick = async () => {
@@ -463,7 +469,7 @@ function setupTimeForms() {
       });
       renderPlan(data.blocks);
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   $("#exam-form").elements.exam_at.value = localDateTime(24 * 7);
@@ -473,20 +479,22 @@ function setupTimeForms() {
     data.exam_at = data.exam_at.replace("T", " ");
     data.daily_minutes = Number(data.daily_minutes);
     try {
-      await api("/api/time/exams", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "添加中…", async () => {
+        await api("/api/time/exams", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        event.target.elements.exam_at.value = localDateTime(24 * 7);
+        await refreshTime();
       });
-      event.target.reset();
-      event.target.elements.exam_at.value = localDateTime(24 * 7);
-      await refreshTime();
       showToast("考试已添加");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
   document.querySelector('[data-view="time"]').addEventListener("click", () => {
-    refreshTime().catch((error) => showToast(error.message));
+    refreshTime().catch(showError);
   });
   setInterval(tickFocusClock, 1000);
 }

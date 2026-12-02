@@ -60,6 +60,31 @@ def now_or_default(value):
     return value or datetime.datetime.now()
 
 
+def validated_text(value, field, max_length, required=False):
+    if isinstance(value, (dict, list, tuple, set)):
+        raise DomainError("{}格式不正确".format(field))
+    text = str(value or "").strip()
+    if required and not text:
+        raise DomainError("{}不能为空".format(field))
+    if len(text) > max_length:
+        raise DomainError("{}不能超过 {} 个字符".format(field, max_length))
+    return text
+
+
+def validated_int(value, field, minimum, maximum):
+    if isinstance(value, bool):
+        raise DomainError("{}必须是整数".format(field))
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        raise DomainError("{}必须是整数".format(field))
+    if not minimum <= number <= maximum:
+        raise DomainError(
+            "{}应在 {} 到 {} 之间".format(field, minimum, maximum)
+        )
+    return number
+
+
 def split_sentences(text):
     return [
         part.strip()

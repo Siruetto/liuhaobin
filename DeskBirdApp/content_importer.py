@@ -15,6 +15,9 @@ from study_common import DomainError
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_EXTRACTED_CHARS = 120000
 MAX_OCR_PAGES = 60
+MAX_PDF_PAGES = 300
+MAX_ZIP_PART_BYTES = 20 * 1024 * 1024
+MAX_ZIP_TOTAL_BYTES = 80 * 1024 * 1024
 _OCR_ENGINE = None
 _OCR_LOCK = threading.Lock()
 
@@ -72,6 +75,13 @@ def extract_pdf_text(data):
                 reader.decrypt("")
             except Exception:
                 raise DomainError("PDF 已加密，无法提取文字")
+        page_count = len(reader.pages)
+        if page_count > MAX_PDF_PAGES:
+            raise DomainError(
+                "PDF 共 {} 页，超过 {} 页上限".format(
+                    page_count, MAX_PDF_PAGES
+                )
+            )
         pages = []
         for page in reader.pages:
             try:
@@ -85,12 +95,12 @@ def extract_pdf_text(data):
             title = ""
         text = _join_pdf_pages(pages)
         if _pdf_text_needs_ocr(pages):
-            ocr_text = _ocr_pdf(data, len(reader.pages))
+            ocr_text = _ocr_pdf(data, page_count)
             if len(ocr_text) > len(text):
                 text = ocr_text
         return {
             "title": title,
-            "page_count": len(reader.pages),
+            "page_count": page_count,
             "text": _clean_text(text)[:MAX_EXTRACTED_CHARS],
         }
     except DomainError:
@@ -110,7 +120,11 @@ def _extract_docx(data):
                     r"word/(header|footer|footnotes|endnotes)\d*\.xml", name
                 )
             ]
-            parts = [_paragraph_text(archive.read(name), "p", "t") for name in names]
+            state = [0]
+            parts = [
+                _paragraph_text(_bounded_archive_read(archive, name, state), "p", "t")
+                for name in names
+            ]
     except (zipfile.BadZipFile, KeyError):
         raise DomainError("无法读取 Word 文档，请确认文件是有效的 .docx")
     return "\n".join(part for part in parts if part.strip())
@@ -128,13 +142,26 @@ def _extract_pptx(data):
                 key=lambda name: int(re.search(r"(\d+)", name).group(1)),
             )
             parts = []
+            state = [0]
             for index, name in enumerate(slides, start=1):
-                text = _paragraph_text(archive.read(name), "p", "t")
+                text = _paragraph_text(
+                    _bounded_archive_read(archive, name, state), "p", "t"
+                )
                 if text.strip():
                     parts.append("第{}页\n{}".format(index, text))
     except (zipfile.BadZipFile, KeyError):
         raise DomainError("无法读取 PowerPoint，请确认文件是有效的 .pptx")
     return "\n".join(parts)
+
+
+def _bounded_archive_read(archive, name, state):
+    info = archive.getinfo(name)
+    if info.file_size > MAX_ZIP_PART_BYTES:
+        raise DomainError("文档内部单个文件过大，已停止解析")
+    state[0] += info.file_size
+    if state[0] > MAX_ZIP_TOTAL_BYTES:
+        raise DomainError("文档解压后体积过大，已停止解析")
+    return archive.read(name)
 
 
 def _paragraph_text(data, paragraph_tag, text_tag):

@@ -52,7 +52,7 @@ function renderPapers() {
       const open = document.createElement("button");
       open.textContent = "打开原文与辅助工具";
       open.onclick = () =>
-        openPaper(paper.paper_id).catch((error) => showToast(error.message));
+        openPaper(paper.paper_id).catch(showError);
       actions.appendChild(open);
     }
     [
@@ -199,7 +199,7 @@ function setupReadingForms() {
       await openPaper(result.paper.paper_id);
       showToast(result.warning || "PDF 与结构化阅读卡已生成");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
 
@@ -207,22 +207,24 @@ function setupReadingForms() {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.target).entries());
     try {
-      await api("/api/reading/papers", {
-        method: "POST",
-        body: JSON.stringify(data),
+      await runFormBusy(event.target, "生成中…", async () => {
+        await api("/api/reading/papers", {
+          method: "POST",
+          body: JSON.stringify(data),
+        });
+        event.target.reset();
+        await refreshReading();
       });
-      event.target.reset();
-      await refreshReading();
       showToast("论文阅读卡已生成");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
 
   $("#paper-ask-form").onsubmit = async (event) => {
     event.preventDefault();
     if (!readingState.activePaperId) {
-      showToast("请先选择一篇 PDF");
+      showToast("请先选择一篇 PDF", "warning");
       return;
     }
     const form = event.target;
@@ -244,14 +246,14 @@ function setupReadingForms() {
       await refreshReading();
       showToast("回答已生成，阅读卡已根据问答更新");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
 
   $("#paper-translate-form").onsubmit = async (event) => {
     event.preventDefault();
     if (!readingState.activePaperId) {
-      showToast("请先选择一篇 PDF");
+      showToast("请先选择一篇 PDF", "warning");
       return;
     }
     const form = event.target;
@@ -270,7 +272,7 @@ function setupReadingForms() {
       output.classList.remove("hidden");
       showToast("原文已翻译");
     } catch (error) {
-      showToast(error.message);
+      showError(error);
     }
   };
 
@@ -278,7 +280,7 @@ function setupReadingForms() {
     button.onclick = () => selectReadingTool(button.dataset.readingTool);
   });
   document.querySelector('[data-view="reading"]').addEventListener("click", () => {
-    refreshReading().catch((error) => showToast(error.message));
+    refreshReading().catch(showError);
   });
 }
 

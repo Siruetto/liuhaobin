@@ -24,6 +24,10 @@ import llm_features
 
 WEB_ROOT = os.path.join(APP_ROOT, "web")
 MAX_REQUEST_BYTES = 32 * 1024 * 1024
+MAX_CHAT_CHARS = 4000
+MAX_IMPORT_TEXT_CHARS = 200000
+MAX_IMPORT_ITEMS = 100
+MAX_TRANSLATE_CHARS = 20000
 
 
 class AppState:
@@ -241,7 +245,11 @@ def create_server(state, host="127.0.0.1", port=0):
                 self._json({"reminders": reminders})
                 return
             if path == "/api/events":
-                after = int((query.get("after") or ["0"])[0])
+                try:
+                    after = int((query.get("after") or ["0"])[0])
+                except (TypeError, ValueError):
+                    self._json({"error": "after 必须是整数"}, status=400)
+                    return
                 self._json({"events": self.app_state.events_after(after)})
                 return
             if path == "/api/tools":
@@ -354,6 +362,12 @@ def create_server(state, host="127.0.0.1", port=0):
                     if not message:
                         self._json({"error": "message 不能为空"}, status=400)
                         return
+                    if len(message) > MAX_CHAT_CHARS:
+                        self._json(
+                            {"error": "message 不能超过 4000 个字符"},
+                            status=400,
+                        )
+                        return
                     reply = self.app_state.agent.chat(message)
                     self._json(
                         {
@@ -379,8 +393,11 @@ def create_server(state, host="127.0.0.1", port=0):
                     )
                     return
                 if path == "/api/import/parse":
+                    text = str(body.get("text") or "")
+                    if len(text) > MAX_IMPORT_TEXT_CHARS:
+                        raise DomainError("通知文本不能超过 200000 个字符")
                     parsed = self.app_state.notice_parser.parse(
-                        body.get("text"), self.app_state.clock()
+                        text, self.app_state.clock()
                     )
                     extras = []
                     for item in parsed["items"]:
@@ -391,9 +408,17 @@ def create_server(state, host="127.0.0.1", port=0):
                     self._json(parsed)
                     return
                 if path == "/api/import/commit":
+                    items = body.get("items")
+                    if not isinstance(items, list):
+                        raise DomainError("items 必须是数组")
+                    if len(items) > MAX_IMPORT_ITEMS:
+                        raise DomainError("单次最多提交 100 条提醒")
                     created = []
                     errors = []
-                    for item in body.get("items") or []:
+                    for item in items:
+                        if not isinstance(item, dict):
+                            errors.append("每条提醒必须是对象")
+                            continue
                         try:
                             created.append(
                                 self.app_state.scheduler.add(
@@ -674,7 +699,7 @@ def create_server(state, host="127.0.0.1", port=0):
                 )
                 if card_match:
                     card = self.app_state.knowledge_store.answer_card(
-                        int(card_match.group(1)), bool(body.get("correct"))
+                        int(card_match.group(1)), self._required_boolean(body, "correct")
                     )
                     if card is None:
                         self._json({"error": "没有找到该复习卡"}, status=404)
@@ -687,7 +712,7 @@ def create_server(state, host="127.0.0.1", port=0):
                 if mistake_match:
                     mistake = self.app_state.knowledge_store.review_mistake(
                         int(mistake_match.group(1)),
-                        bool(body.get("mastered", True)),
+                        self._required_boolean(body, "mastered"),
                         now=self.app_state.clock(),
                     )
                     if mistake is None:
@@ -723,6 +748,12 @@ def create_server(state, host="127.0.0.1", port=0):
                     if not question:
                         self._json({"error": "问题不能为空"}, status=400)
                         return
+                    if len(question) > MAX_CHAT_CHARS:
+                        self._json(
+                            {"error": "问题不能超过 4000 个字符"},
+                            status=400,
+                        )
+                        return
                     self._json(
                         self.app_state.ask_paper(
                             int(ask_match.group(1)),
@@ -737,6 +768,12 @@ def create_server(state, host="127.0.0.1", port=0):
                     selected_text = str(body.get("text") or "").strip()
                     if not selected_text:
                         self._json({"error": "请粘贴需要翻译的原文"}, status=400)
+                        return
+                    if len(selected_text) > MAX_TRANSLATE_CHARS:
+                        self._json(
+                            {"error": "待翻译原文不能超过 20000 个字符"},
+                            status=400,
+                        )
                         return
                     self._json(
                         self.app_state.translate_paper(
@@ -875,7 +912,17 @@ def create_server(state, host="127.0.0.1", port=0):
             if length < 0 or length > MAX_REQUEST_BYTES:
                 raise DomainError("请求内容超过 32 MB 上限")
             raw = self.rfile.read(length)
-            return json.loads(raw.decode("utf-8") or "{}")
+            body = json.loads(raw.decode("utf-8") or "{}")
+            if not isinstance(body, dict):
+                raise DomainError("JSON 请求体必须是对象")
+            return body
+
+        @staticmethod
+        def _required_boolean(body, key):
+            value = body.get(key)
+            if not isinstance(value, bool):
+                raise DomainError("{} 必须是布尔值".format(key))
+            return value
 
         def _schedule_payload(self):
             return {
@@ -964,6 +1011,23 @@ def create_server(state, host="127.0.0.1", port=0):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("X-Frame-Options", "SAMEORIGIN")
             self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; "
+                "script-src 'self'; "
+                "style-src 'self' 'unsafe-inline'; "
+                "img-src 'self' data:; "
+                "connect-src 'self'; "
+                "frame-src 'self'; "
+                "object-src 'none'; "
+                "base-uri 'none'; "
+                "form-action 'self'; "
+                "frame-ancestors 'self'",
+            )
+            self.send_header(
+                "Permissions-Policy",
+                "microphone=(self), camera=(), geolocation=()",
+            )
 
         def log_message(self, *args):
             return
