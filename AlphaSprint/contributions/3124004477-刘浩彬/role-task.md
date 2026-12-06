@@ -14,5 +14,5 @@
 - `tests/test_boundaries.py`：边界与异常输入测试；
 - `verify_alpha.ps1`：依赖、测试退出码和公开 API 验收；
 - `AlphaSprint/PPT/`：Alpha.10 答辩 PPT；
-- `AlphaSprint/vlog/`：3 分钟 Vlog；
+- `AlphaSprint/vlog/`：团队最终剪辑 Vlog；
 - 当前 `main` 分支的 Git 提交记录。
