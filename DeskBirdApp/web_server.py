@@ -450,6 +450,7 @@ def create_server(state, host="127.0.0.1", port=0):
                         body.get("course", ""),
                         body.get("estimated_minutes", 45),
                         body.get("priority", 2),
+                        now=self.app_state.clock(),
                     )
                     self._json({"task": task}, status=201)
                     return
@@ -578,6 +579,7 @@ def create_server(state, host="127.0.0.1", port=0):
                         body.get("scope"),
                         body.get("course", ""),
                         body.get("daily_minutes", 90),
+                        now=self.app_state.clock(),
                     )
                     self._json({"exam": exam}, status=201)
                     return
@@ -725,7 +727,8 @@ def create_server(state, host="127.0.0.1", port=0):
                 )
                 if exam_match:
                     tasks = self.app_state.time_store.generate_exam_tasks(
-                        int(exam_match.group(1))
+                        int(exam_match.group(1)),
+                        now=self.app_state.clock(),
                     )
                     self._json({"tasks": tasks}, status=201)
                     return
