@@ -17,6 +17,7 @@ from knowledge_hub import KnowledgeStore
 from notice_parser import NoticeParser
 from reading_hub import ReadingStore, build_paper_outline
 from study_common import DomainError
+from study_coach import apply_today_plan, build_today_plan
 from time_hub import TimeStore
 import llm
 import llm_features
@@ -239,6 +240,17 @@ def create_server(state, host="127.0.0.1", port=0):
             if path == "/api/status":
                 self._json(self.app_state.status())
                 return
+            if path == "/api/coach/today":
+                self._json(
+                    build_today_plan(
+                        self.app_state.time_store,
+                        self.app_state.knowledge_store,
+                        self.app_state.reading_store,
+                        self.app_state.scheduler,
+                        now=self.app_state.clock(),
+                    )
+                )
+                return
             if path == "/api/reminders":
                 status = (query.get("status") or ["pending"])[0]
                 reminders = self.app_state.scheduler.list(None if status == "all" else status)
@@ -357,6 +369,20 @@ def create_server(state, host="127.0.0.1", port=0):
             path = urlparse(self.path).path
             try:
                 body = self._read_json()
+                if path == "/api/coach/apply":
+                    result = apply_today_plan(
+                        self.app_state.time_store,
+                        self.app_state.knowledge_store,
+                        self.app_state.reading_store,
+                        self.app_state.scheduler,
+                        now=self.app_state.clock(),
+                        limit=int(body.get("limit", 3)),
+                    )
+                    self._json(
+                        result,
+                        status=201 if result["created"] else 200,
+                    )
+                    return
                 if path == "/api/chat":
                     message = str(body.get("message") or "").strip()
                     if not message:

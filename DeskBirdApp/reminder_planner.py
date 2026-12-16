@@ -359,6 +359,10 @@ class ReminderPlanner:
             return {"action": "tasks"}
         if re.search(r"学习概览|学习情况|总体安排", message):
             return {"action": "overview"}
+        if re.search(r"今日学习教练|今天.*怎么学|最该做|优先做什么", message):
+            return {"action": "today_plan"}
+        if re.search(r"一键.*时间清单|采纳.*建议|加入.*时间域", message):
+            return {"action": "apply_today_plan"}
         return None
 
     def _call(self, name, arguments, memory):

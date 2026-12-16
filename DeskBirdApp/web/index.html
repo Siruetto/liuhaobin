@@ -61,6 +61,7 @@
             </article>
           </div>
           <div class="suggestions">
+            <button data-prompt="今天最该做什么？给我今日学习教练建议">今日怎么学</button>
             <button data-prompt="明晚 8 点提醒我交软工作业">明晚交作业</button>
             <button data-prompt="半小时后提醒我喝水">半小时后提醒</button>
             <button data-prompt="每天 21:00 提醒我背单词">每天背单词</button>
@@ -76,6 +77,15 @@
         <aside class="today">
           <div class="section-head compact">
             <div><span class="label">摘要</span><h2>接下来</h2></div>
+          </div>
+          <div class="coach-card" id="coach-card">
+            <div class="coach-head">
+              <div><span>今日学习教练</span><strong>今天最该做什么</strong></div>
+              <span class="coach-data" id="coach-data">读取中</span>
+            </div>
+            <p class="coach-summary" id="coach-summary">正在汇总任务、考试、复习卡、薄弱点和论文进度…</p>
+            <div class="coach-plan" id="coach-plan"></div>
+            <button class="coach-apply" id="coach-apply" type="button" disabled>一键写入今日时间任务</button>
           </div>
           <div class="reminder-list" id="reminder-list"></div>
           <div class="voice-card">

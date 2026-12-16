@@ -5,6 +5,7 @@ const state = {
   importItems: [],
   popupReminderId: null,
   popupQueue: [],
+  coachPlan: null,
   chatPending: false,
   recognition: null,
   voiceBaseText: "",
@@ -287,6 +288,72 @@ async function refreshReminders() {
   state.allReminders = data.reminders || [];
   renderHomeReminders();
   renderSchedule();
+}
+
+function renderCoachPlan() {
+  const plan = state.coachPlan;
+  if (!plan) return;
+  const counts = plan.source_counts || {};
+  const list = $("#coach-plan");
+  const apply = $("#coach-apply");
+  list.replaceChildren();
+  $("#coach-data").textContent =
+    `${counts.pending_tasks || 0} 项任务 · ${counts.due_cards || 0} 张卡`;
+  if (plan.empty) {
+    $("#coach-summary").textContent =
+      "暂时没有可用数据。添加任务、考试、复习卡或论文后，教练会立即给出建议。";
+    apply.disabled = true;
+    apply.textContent = "暂无可写入建议";
+    return;
+  }
+  $("#coach-summary").textContent =
+    `读取了 ${counts.pending_tasks || 0} 项任务、${counts.exams || 0} 场考试、` +
+    `${counts.weak_points || 0} 个薄弱点、${counts.due_cards || 0} 张到期卡和 ` +
+    `${counts.papers || 0} 篇论文。`;
+  plan.recommendations.forEach((item, index) => {
+    const card = document.createElement("article");
+    card.className = `coach-item ${item.already_applied ? "applied" : ""}`;
+    const head = document.createElement("header");
+    const title = document.createElement("strong");
+    title.textContent = `${index + 1}. ${item.title}`;
+    const time = document.createElement("span");
+    time.className = "coach-time";
+    time.textContent = `${item.estimated_minutes} 分钟`;
+    head.append(title, time);
+    const reason = document.createElement("p");
+    reason.textContent = `${item.reason} · 建议 ${item.suggested_due_at.slice(5)}`;
+    card.append(head, reason);
+    list.appendChild(card);
+  });
+  const pending = plan.recommendations.filter((item) => !item.already_applied);
+  apply.disabled = pending.length === 0;
+  apply.textContent = pending.length
+    ? `一键写入时间任务（${pending.length} 条）`
+    : "建议已全部写入时间域";
+}
+
+async function loadCoachPlan() {
+  state.coachPlan = await api("/api/coach/today");
+  renderCoachPlan();
+}
+
+async function applyCoachPlan() {
+  const button = $("#coach-apply");
+  const count = state.coachPlan?.recommendations?.filter(
+    (item) => !item.already_applied,
+  ).length || 0;
+  const result = await runBusy(button, "正在写入时间域…", async () =>
+    api("/api/coach/apply", {
+      method: "POST",
+      body: JSON.stringify({limit: Math.min(3, count)}),
+    }),
+  );
+  state.coachPlan = result.plan;
+  renderCoachPlan();
+  showToast(
+    `已写入 ${result.created.length} 条任务` +
+      (result.skipped.length ? `，${result.skipped.length} 条未重复创建` : ""),
+  );
 }
 
 async function updateReminder(id, action) {
@@ -597,6 +664,9 @@ function setupEvents() {
       $$(".view").forEach((item) => item.classList.remove("active"));
       button.classList.add("active");
       $(`#view-${button.dataset.view}`).classList.add("active");
+      if (button.dataset.view === "home") {
+        loadCoachPlan().catch(showError);
+      }
     };
   });
   $$("[data-prompt]").forEach((button) => {
@@ -713,6 +783,7 @@ function setupEvents() {
   $("#popup-done").onclick = () => updateReminder(state.popupReminderId, "done");
   $("#popup-snooze").onclick = () => updateReminder(state.popupReminderId, "snooze");
   $("#popup-close").onclick = () => dismissPopup();
+  $("#coach-apply").onclick = () => applyCoachPlan().catch(showError);
   $("#parse-notice").onclick = async () => {
     const text = $("#import-text").value.trim();
     if (!text) {
@@ -785,6 +856,7 @@ async function init() {
   await loadStatus();
   await loadConversation();
   await refreshReminders();
+  await loadCoachPlan();
   setInterval(pollEvents, 1000);
 }
 

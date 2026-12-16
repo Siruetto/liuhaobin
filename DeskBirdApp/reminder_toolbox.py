@@ -37,6 +37,8 @@ EXTRA_TOOLS = [
                             "paper",
                             "tasks",
                             "exams",
+                            "today_plan",
+                            "apply_today_plan",
                             "add_tasks",
                             "add_reminders",
                         ],

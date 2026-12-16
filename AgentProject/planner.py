@@ -32,6 +32,7 @@ SYSTEM_PROMPT = """你是报时鸟学习助手, 能调用工具帮用户完成�
 11. 用户要求把建议拆成学习任务或提醒时，调用 study_hub 的 add_tasks / add_reminders，再调用 reminder_add 处理单个提醒也可以；必须把结果写入对应业务域。
 12. 回答论文内容前先调用 study_hub 的 papers 找到编号，再用 paper 获取阅读卡和正文摘录。用户已经给出 #编号时，直接调用 action=paper 并传 paper_id，不要只重复论文列表。
 13. todo_* 只用于普通便签式待办；带课程、截止时间和优先级的复习安排应写入 study_hub.add_tasks。
+14. 用户询问“今天怎么学、今天最该做什么、学习教练建议”时，调用 study_hub 的 today_plan；用户要求采纳建议并写入时间域时，调用 apply_today_plan，不能假装已经写入。
 """
 
 HELP_TEXT = """我能做这些事:

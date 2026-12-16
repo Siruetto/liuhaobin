@@ -59,7 +59,7 @@ class WebServerTest(unittest.TestCase):
         status, data = self.request("/api/status")
         self.assertEqual(200, status)
         self.assertEqual(10, data["tools"])
-        self.assertEqual("0.1.0-alpha.10", data["version"])
+        self.assertEqual("0.1.0-beta.1", data["version"])
         self.assertIsNone(data["model"])
         self.assertEqual(0, data["latest_event_id"])
         request = urllib.request.Request(self.base + "/api/status")
@@ -239,6 +239,41 @@ class WebServerTest(unittest.TestCase):
         _, reading_data = self.request("/api/reading/overview")
         self.assertEqual({"papers"}, set(reading_data))
         self.assertEqual([], reading_data["papers"])
+
+    def test_study_coach_plan_and_apply_endpoints(self):
+        _, task = self.request(
+            "/api/time/tasks",
+            "POST",
+            {
+                "title": "提交数据库实验",
+                "course": "数据库",
+                "due_at": "2026-11-23 20:00",
+                "estimated_minutes": 45,
+                "priority": 1,
+            },
+        )
+        self.assertIn("task_id", task["task"])
+        status, plan = self.request("/api/coach/today")
+        self.assertEqual(200, status)
+        self.assertEqual(1, plan["source_counts"]["pending_tasks"])
+        self.assertTrue(plan["recommendations"])
+        self.assertEqual("task", plan["recommendations"][0]["kind"])
+
+        title = self.state.agent.toolbox.call(
+            "study_hub", {"action": "today_plan"}
+        )
+        self.assertIn("今日学习教练建议", title)
+        status, applied = self.request(
+            "/api/coach/apply", "POST", {"limit": 1}
+        )
+        self.assertEqual(201, status)
+        self.assertEqual(1, len(applied["created"]))
+        status, repeated = self.request(
+            "/api/coach/apply", "POST", {"limit": 1}
+        )
+        self.assertEqual(200, status)
+        self.assertEqual([], repeated["created"])
+        self.assertEqual(1, len(repeated["skipped"]))
 
         self.state.time_store.add_task(
             "软件测试复习",

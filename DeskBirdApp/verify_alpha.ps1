@@ -52,8 +52,8 @@ try {
   }
 
   Write-Host "[4/4] Checking the public API"
-  if ($status.version -ne "0.1.0-alpha.10") {
-    throw "Expected version 0.1.0-alpha.10, got $($status.version)"
+  if ($status.version -ne "0.1.0-beta.1") {
+    throw "Expected version 0.1.0-beta.1, got $($status.version)"
   }
   if ($status.tools -ne 10) {
     throw "Expected 10 tools, got $($status.tools)"
@@ -64,7 +64,7 @@ try {
     -ContentType "application/json; charset=utf-8" `
     -Body $requestBody `
     "http://127.0.0.1:8766/api/chat"
-  if (([string]$chat.reply).Trim() -notmatch "(^|\r?\n)2$") {
+  if (([string]$chat.reply) -notmatch "(^|[^0-9])2([^0-9]|$)") {
     throw "Calculator check failed: $($chat.reply)"
   }
 

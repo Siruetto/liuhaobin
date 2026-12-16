@@ -7,6 +7,11 @@ ensure_agent_project_on_path()
 from tools import ToolError  # noqa: E402
 
 from schedule import query_schedule  # noqa: E402
+from study_coach import (  # noqa: E402
+    apply_today_plan,
+    build_today_plan,
+    format_today_plan,
+)
 
 
 def run_study_tool(
@@ -24,6 +29,31 @@ def run_study_tool(
             arguments.get("day", "today"),
             schedule_store=schedule_store,
         )
+    if action == "today_plan":
+        if time_store is None or knowledge_store is None or reading_store is None:
+            raise ToolError("学习业务域尚未初始化")
+        plan = build_today_plan(
+            time_store,
+            knowledge_store,
+            reading_store,
+            scheduler,
+            now=clock(),
+        )
+        return format_today_plan(plan)
+    if action == "apply_today_plan":
+        if time_store is None or knowledge_store is None or reading_store is None:
+            raise ToolError("学习业务域尚未初始化")
+        result = apply_today_plan(
+            time_store,
+            knowledge_store,
+            reading_store,
+            scheduler,
+            now=clock(),
+        )
+        lines = ["已写入时间域 {} 条任务。".format(len(result["created"]))]
+        if result["skipped"]:
+            lines.append("已存在 {} 条，未重复创建。".format(len(result["skipped"])))
+        return "\n".join(lines)
     if action == "overview":
         return _overview(
             scheduler, time_store, knowledge_store, reading_store, clock
